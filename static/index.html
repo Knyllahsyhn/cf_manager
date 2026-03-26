@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CF DNS Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #141414;
+    --surface2: #1c1c1c;
+    --border: #2a2a2a;
+    --border-bright: #444;
+    --orange: #f6821f;
+    --orange-dim: #c06010;
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --text-muted: #555;
+    --green: #4ade80;
+    --red: #f87171;
+    --blue: #60a5fa;
+    --yellow: #fbbf24;
+    --proxied: #f6821f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+  }
+  .logo {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--orange);
+    text-transform: uppercase;
+  }
+  .logo span { color: var(--text-dim); }
+  .header-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #token-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    width: 280px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  #token-input:focus { border-color: var(--orange); }
+  #token-input::placeholder { color: var(--text-muted); }
+
+  /* LAYOUT */
+  .app {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: calc(100vh - 57px);
+  }
+
+  /* SIDEBAR */
+  aside {
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    padding: 0;
+    overflow-y: auto;
+  }
+  .sidebar-header {
+    padding: 14px 16px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .zone-item {
+    padding: 11px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .zone-item:hover { background: var(--surface2); }
+  .zone-item.active { background: var(--surface2); border-left: 2px solid var(--orange); }
+  .zone-name {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .zone-status {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .zone-status.active { color: var(--green); }
+
+  /* MAIN */
+  main {
+    padding: 24px;
+    overflow-y: auto;
+  }
+  .main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .zone-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+    color: var(--text);
+  }
+  .zone-title span { color: var(--orange); }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 7px 14px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: transparent;
+  }
+  .btn-primary {
+    border-color: var(--orange);
+    color: var(--orange);
+  }
+  .btn-primary:hover { background: var(--orange); color: var(--bg); }
+  .btn-danger {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn-danger:hover { background: var(--red); color: var(--bg); }
+  .btn-ghost {
+    border-color: var(--border-bright);
+    color: var(--text-dim);
+  }
+  .btn-ghost:hover { border-color: var(--text-dim); color: var(--text); }
+  .btn-sm { padding: 4px 9px; font-size: 10px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* TABLE */
+  .table-wrap {
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  thead tr {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .type-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .type-A     { color: var(--blue); border: 1px solid var(--blue); }
+  .type-AAAA  { color: #a78bfa; border: 1px solid #a78bfa; }
+  .type-CNAME { color: var(--yellow); border: 1px solid var(--yellow); }
+  .type-MX    { color: var(--green); border: 1px solid var(--green); }
+  .type-TXT   { color: var(--text-dim); border: 1px solid var(--border-bright); }
+  .type-other { color: var(--text-dim); border: 1px solid var(--border); }
+
+  .proxied-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    font-weight: 600;
+  }
+  .proxied-on  { color: var(--proxied); }
+  .proxied-off { color: var(--text-muted); }
+
+  .actions { display: flex; gap: 6px; }
+
+  /* MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    width: 480px;
+    max-width: 95vw;
+    padding: 24px;
+  }
+  .modal-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--orange);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 20px;
+  }
+  .form-row { margin-bottom: 14px; }
+  label {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+  input[type=text], input[type=number], select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+  }
+  input:focus, select:focus { border-color: var(--orange); }
+  select option { background: var(--surface); }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  input[type=checkbox] {
+    width: 15px; height: 15px;
+    accent-color: var(--orange);
+    cursor: pointer;
+  }
+  .checkbox-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-bottom: 0;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border-bright);
+    padding: 12px 18px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    z-index: 200;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: all 0.2s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { border-left: 3px solid var(--green); color: var(--green); }
+  .toast.error   { border-left: 3px solid var(--red);   color: var(--red); }
+
+  /* STATES */
+  .empty-state {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    line-height: 2;
+  }
+  .empty-state .big { font-size: 28px; margin-bottom: 8px; opacity: 0.3; }
+
+  .loading {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border: 1px solid var(--border-bright);
+    border-top-color: var(--orange);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .filter-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  #search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    outline: none;
+    width: 220px;
+    transition: border-color 0.15s;
+  }
+  #search-input:focus { border-color: var(--orange); }
+  #search-input::placeholder { color: var(--text-muted); }
+
+  .record-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CF <span>//</span> DNS Manager</div>
+  <div class="header-right">
+    <input type="password" id="token-input" placeholder="Cloudflare API Token..." autocomplete="off">
+    <button class="btn btn-primary" onclick="loadZones()">Connect</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside>
+    <div class="sidebar-header">
+      Zones
+      <span id="zone-count" style="color:var(--text-dim)">—</span>
+    </div>
+    <div id="zone-list">
+      <div class="empty-state" style="padding:30px 16px;text-align:left;font-size:11px;">
+        API Token eingeben und verbinden.
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="main-content">
+      <div class="empty-state">
+        <div class="big">⬡</div>
+        Zone auswählen um DNS Records zu verwalten.
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Record anlegen</div>
+    <input type="hidden" id="edit-record-id">
+    <div class="form-row">
+      <label>Name</label>
+      <input type="text" id="f-name" placeholder="subdomain oder @ für root">
+    </div>
+    <div class="form-row">
+      <label>Typ</label>
+      <select id="f-type">
+        <option>A</option>
+        <option>AAAA</option>
+        <option>CNAME</option>
+        <option>MX</option>
+        <option>TXT</option>
+        <option>NS</option>
+        <option>SRV</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>Content / IP</label>
+      <input type="text" id="f-content" placeholder="z.B. 1.2.3.4">
+    </div>
+    <div class="form-row">
+      <label>TTL (Sekunden)</label>
+      <input type="number" id="f-ttl" value="60" min="1">
+    </div>
+    <div class="form-row checkbox-row">
+      <input type="checkbox" id="f-proxied">
+      <label class="checkbox-label" for="f-proxied">Cloudflare Proxy aktivieren (orange Wolke)</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveRecord()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+let token = '';
+let currentZoneId = null;
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('cf-token');
+  if (saved) document.getElementById('token-input').value = saved;
+});
+
+let currentZoneName = null;
+let records = [];
+
+function getToken() {
+  return document.getElementById('token-input').value.trim();
+}
+
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  setTimeout(() => el.className = 'toast', 2800);
+}
+
+async function apiFetch(path, options = {}) {
+  const t = getToken();
+  const res = await fetch(path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CF-Token': t,
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || res.statusText);
+  }
+  return res.json();
+}
+
+async function loadZones() {
+  localStorage.setItem('cf-token', getToken());
+  const list = document.getElementById('zone-list');
+  list.innerHTML = '<div class="empty-state" style="padding:20px 16px;font-size:11px;"><span class="loading"></span> Lade Zones...</div>';
+  try {
+    const zones = await apiFetch('/api/zones');
+    document.getElementById('zone-count').textContent = zones.length;
+    list.innerHTML = '';
+    zones.forEach(z => {
+      const el = document.createElement('div');
+      el.className = 'zone-item';
+      el.innerHTML = `
+        <span class="zone-name">${z.name}</span>
+        <span class="zone-status ${z.status}">${z.status}</span>
+      `;
+      el.onclick = () => selectZone(z.id, z.name, el);
+      list.appendChild(el);
+    });
+    toast(`${zones.length} Zone(n) geladen`);
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state" style="padding:20px 16px;font-size:11px;color:var(--red);">Fehler: ${e.message}</div>`;
+    toast(e.message, 'error');
+  }
+}
+
+async function selectZone(zoneId, zoneName, el) {
+  document.querySelectorAll('.zone-item').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
+  currentZoneId = zoneId;
+  currentZoneName = zoneName;
+  await loadRecords();
+}
+
+async function loadRecords() {
+  const main = document.getElementById('main-content');
+  main.innerHTML = `<div class="empty-state"><span class="loading"></span> Lade Records...</div>`;
+  try {
+    records = await apiFetch(`/api/zones/${currentZoneId}/records`);
+    renderRecords();
+  } catch (e) {
+    main.innerHTML = `<div class="empty-state" style="color:var(--red);">Fehler: ${e.message}</div>`;
+    toast(e.message, 'error');
+  }
+}
+
+function typeBadge(type) {
+  const cls = ['A','AAAA','CNAME','MX','TXT'].includes(type) ? `type-${type}` : 'type-other';
+  return `<span class="type-badge ${cls}">${type}</span>`;
+}
+
+function renderRecords(filter = '') {
+  const main = document.getElementById('main-content');
+  const filtered = filter
+    ? records.filter(r =>
+        r.name.includes(filter) || r.content.includes(filter) || r.type.includes(filter.toUpperCase()))
+    : records;
+
+  main.innerHTML = `
+    <div class="main-header">
+      <div class="zone-title"><span>$</span> ${currentZoneName}</div>
+      <button class="btn btn-primary" onclick="openModal()">+ Record anlegen</button>
+    </div>
+    <div class="filter-row">
+      <input type="text" id="search-input" placeholder="Suchen... (Name, IP, Typ)" oninput="renderRecords(this.value)" value="${filter}">
+      <span class="record-count">${filtered.length} / ${records.length} Records</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Typ</th>
+            <th>Content</th>
+            <th>TTL</th>
+            <th>Proxy</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.length === 0 ? `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:30px;">Keine Records gefunden.</td></tr>` : ''}
+          ${filtered.map(r => `
+            <tr>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.name}</td>
+              <td>${typeBadge(r.type)}</td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.content}</td>
+              <td>${r.ttl === 1 ? 'Auto' : r.ttl + 's'}</td>
+              <td>
+                ${r.proxied
+                  ? '<span class="proxied-badge proxied-on">● Proxied</span>'
+                  : '<span class="proxied-badge proxied-off">○ DNS only</span>'}
+              </td>
+              <td>
+                <div class="actions">
+                  <button class="btn btn-ghost btn-sm" onclick="openEditModal('${r.id}')">Edit</button>
+                  <button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}', '${r.name}')">Del</button>
+                </div>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openModal() {
+  document.getElementById('modal-title').textContent = 'Record anlegen';
+  document.getElementById('edit-record-id').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-type').value = 'A';
+  document.getElementById('f-content').value = '';
+  document.getElementById('f-ttl').value = '60';
+  document.getElementById('f-proxied').checked = false;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function openEditModal(recordId) {
+  const r = records.find(x => x.id === recordId);
+  if (!r) return;
+  document.getElementById('modal-title').textContent = 'Record bearbeiten';
+  document.getElementById('edit-record-id').value = r.id;
+  document.getElementById('f-name').value = r.name;
+  document.getElementById('f-type').value = r.type;
+  document.getElementById('f-content').value = r.content;
+  document.getElementById('f-ttl').value = r.ttl === 1 ? 1 : r.ttl;
+  document.getElementById('f-proxied').checked = r.proxied;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+async function saveRecord() {
+  const recordId = document.getElementById('edit-record-id').value;
+  const body = {
+    zone_id: currentZoneId,
+    name: document.getElementById('f-name').value.trim(),
+    type: document.getElementById('f-type').value,
+    content: document.getElementById('f-content').value.trim(),
+    ttl: parseInt(document.getElementById('f-ttl').value) || 60,
+    proxied: document.getElementById('f-proxied').checked,
+  };
+  try {
+    if (recordId) {
+      await apiFetch(`/api/zones/${currentZoneId}/records/${recordId}`, {
+        method: 'PUT', body: JSON.stringify(body),
+      });
+      toast('Record aktualisiert');
+    } else {
+      await apiFetch(`/api/zones/${currentZoneId}/records`, {
+        method: 'POST', body: JSON.stringify(body),
+      });
+      toast('Record angelegt');
+    }
+    closeModal();
+    await loadRecords();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteRecord(recordId, name) {
+  if (!confirm(`"${name}" wirklich löschen?`)) return;
+  try {
+    await apiFetch(`/api/zones/${currentZoneId}/records/${recordId}`, { method: 'DELETE' });
+    toast('Record gelöscht');
+    await loadRecords();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Enter' && document.getElementById('modal-overlay').classList.contains('open')) saveRecord();
+});
+</script>
+</body>
+</html>
