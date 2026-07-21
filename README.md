@@ -10,7 +10,7 @@ A minimal web UI for managing Cloudflare DNS records. Built with FastAPI + vanil
 - Create, edit, delete records (A, AAAA, CNAME, MX, TXT, ...)
 - Toggle Cloudflare proxy per record
 - Filter/search records
-- API token stored in localStorage (never sent to the server backend, only to Cloudflare directly... wait, it is sent to the backend — see Security note below)
+- API token stored in localStorage (never sent to the server backend, only to Cloudflare directly... wait, it is sent to the backend - see Security note below)
 
 ## Requirements
 
